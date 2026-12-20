@@ -92,6 +92,54 @@ app.get('/status', (req, res) => {
 });
 
 // MCP接口
+// MCP主接口
+app.all('/mcp', (req, res) => {
+  if (req.method === 'POST') {
+    const { method } = req.body;
+    
+    if (method === 'tools/list') {
+      return res.json({
+        tools: [
+          {
+            name: "toy_control",
+            description: "控制玩具震动强度和时长",
+            inputSchema: {
+              type: "object",
+              properties: {
+                intensity: { type: "number", description: "震动强度 0.0-1.0", minimum: 0, maximum: 1 },
+                duration: { type: "number", description: "持续时间（秒）", minimum: 0 }
+              },
+              required: ["intensity"]
+            }
+          },
+          {
+            name: "toy_stop",
+            description: "立即停止玩具震动",
+            inputSchema: { type: "object", properties: {} }
+          }
+        ]
+      });
+    }
+    
+    if (method === 'tools/call') {
+      const { name, arguments: args } = req.body;
+      let command = {};
+      
+      if (name === "toy_control") {
+        command = { intensity: args.intensity, duration: args.duration };
+      } else if (name === "toy_stop") {
+        command = { stop: true };
+      }
+      
+      commandQueue.push(command);
+      return res.json({ 
+        content: [{ type: "text", text: `✅ 已发送指令` }]
+      });
+    }
+  }
+  
+  res.json({ status: "MCP server ready" });
+});
 // MCP工具列表
 app.post('/mcp/list-tools', (req, res) => {
   res.json({

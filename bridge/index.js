@@ -92,10 +92,32 @@ app.get('/status', (req, res) => {
 });
 
 // MCP接口
+// MCP初始化
+app.post('/mcp/initialize', (req, res) => {
+  res.json({
+    protocolVersion: "2024-11-05",
+    capabilities: { tools: {} },
+    serverInfo: { name: "svakom-toy-control", version: "1.0.0" }
+  });
+});
 // MCP主接口
 app.all('/mcp', (req, res) => {
   if (req.method === 'POST') {
     const { method } = req.body;
+    
+    // 处理初始化请求
+    if (method === 'initialize') {
+      return res.json({
+        protocolVersion: "2024-11-05",
+        capabilities: { tools: {} },
+        serverInfo: { name: "svakom-toy-control", version: "1.0.0" }
+      });
+    }
+    
+    // 处理通知
+    if (method === 'notifications/initialized') {
+      return res.json({});
+    }
     
     if (method === 'tools/list') {
       return res.json({

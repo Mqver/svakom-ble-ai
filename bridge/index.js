@@ -91,117 +91,76 @@ app.get('/status', (req, res) => {
   });
 });
 
-// MCP接口
-// MCP初始化
-app.post('/mcp/initialize', (req, res) => {
-  res.json({
-    protocolVersion: "2024-11-05",
-    capabilities: { tools: {} },
-    serverInfo: { name: "svakom-toy-control", version: "1.0.0" }
-  });
-});
-// MCP主接口
+// MCP主接口 - JSON-RPC 2.0格式
 app.all('/mcp', (req, res) => {
   if (req.method === 'POST') {
-    const { method } = req.body;
-    
-    // 处理初始化请求
+    const msg = req.body;
+    const { method, id } = msg;
+
     if (method === 'initialize') {
       return res.json({
-        protocolVersion: "2024-11-05",
-        capabilities: { tools: {} },
-        serverInfo: { name: "svakom-toy-control", version: "1.0.0" }
+        jsonrpc: "2.0",
+        id,
+        result: {
+          protocolVersion: "2024-11-05",
+          capabilities: { tools: {} },
+          serverInfo: { name: "svakom-toy-control", version: "1.0.0" }
+        }
       });
     }
-    
-    // 处理通知
+
     if (method === 'notifications/initialized') {
-      return res.json({});
+      return res.status(200).end();
     }
-    
+
     if (method === 'tools/list') {
       return res.json({
-        tools: [
-          {
-            name: "toy_control",
-            description: "控制玩具震动强度和时长",
-            inputSchema: {
-              type: "object",
-              properties: {
-                intensity: { type: "number", description: "震动强度 0.0-1.0", minimum: 0, maximum: 1 },
-                duration: { type: "number", description: "持续时间（秒）", minimum: 0 }
-              },
-              required: ["intensity"]
+        jsonrpc: "2.0",
+        id,
+        result: {
+          tools: [
+            {
+              name: "toy_control",
+              description: "控制玩具震动强度和时长",
+              inputSchema: {
+                type: "object",
+                properties: {
+                  intensity: { type: "number", description: "震动强度 0.0-1.0", minimum: 0, maximum: 1 },
+                  duration: { type: "number", description: "持续时间（秒）", minimum: 0 }
+                },
+                required: ["intensity"]
+              }
+            },
+            {
+              name: "toy_stop",
+              description: "立即停止玩具震动",
+              inputSchema: { type: "object", properties: {} }
             }
-          },
-          {
-            name: "toy_stop",
-            description: "立即停止玩具震动",
-            inputSchema: { type: "object", properties: {} }
-          }
-        ]
+          ]
+        }
       });
     }
-    
+
     if (method === 'tools/call') {
-      const { name, arguments: args } = req.body;
+      const { name, arguments: args } = msg.params;
       let command = {};
-      
       if (name === "toy_control") {
         command = { intensity: args.intensity, duration: args.duration };
       } else if (name === "toy_stop") {
         command = { stop: true };
       }
-      
       commandQueue.push(command);
-      return res.json({ 
-        content: [{ type: "text", text: `✅ 已发送指令` }]
+      return res.json({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          content: [{ type: "text", text: `✅ 已发送指令` }]
+        }
       });
     }
   }
-  
-  res.json({ status: "MCP server ready" });
-});
-// MCP工具列表
-app.post('/mcp/list-tools', (req, res) => {
-  res.json({
-    tools: [
-      {
-        name: "toy_control",
-        description: "控制玩具震动强度和时长",
-        inputSchema: {
-          type: "object",
-          properties: {
-            intensity: { type: "number", description: "震动强度 0.0-1.0", minimum: 0, maximum: 1 },
-            duration: { type: "number", description: "持续时间（秒）", minimum: 0 }
-          },
-          required: ["intensity"]
-        }
-      },
-      {
-        name: "toy_stop",
-        description: "立即停止玩具震动",
-        inputSchema: { type: "object", properties: {} }
-      }
-    ]
-  });
-});
 
-// MCP工具调用
-app.post('/mcp/call-tool', (req, res) => {
-  const { name, arguments: args } = req.body;
-  let command = {};
-  
-  if (name === "toy_control") {
-    command = { intensity: args.intensity, duration: args.duration };
-  } else if (name === "toy_stop") {
-    command = { stop: true };
-  }
-  
-  commandQueue.push(command);
-  res.json({ 
-    content: [{ type: "text", text: `✅ 已发送指令，队列中有 ${commandQueue.length} 条指令` }]
-  });
+  res.json({ status: "MCP server ready" });
 });
 
 server.listen(PORT, () => {
